@@ -18,6 +18,9 @@ using Dates: Date, DateTime
 export load, save
 
 include("types.jl")
+# Unfortunately we need a global variable.
+# This means that `write_file` is not thread-safe.
+const blocks::Blocks = Blocks()
 include("yaml.jl")
 
 ################################################################################
@@ -963,9 +966,6 @@ function Base.empty!(blocks::Blocks)
     return nothing
 end
 Base.isempty(blocks::Blocks) = isempty(blocks.arrays) && isempty(blocks.positions)
-# Unfortunately we need a global variable.
-# This means that `write_file` is not thread-safe.
-const blocks::Blocks = Blocks()
 
 """
     infer_asdf_datatype(T::Type) --> Union{Datatype, AsciiDatatype, Ucs4Datatype, StructuredDatatype}
