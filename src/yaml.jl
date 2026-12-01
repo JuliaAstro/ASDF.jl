@@ -1,60 +1,67 @@
-"""
-    asdf_datatype_yaml(dt) -> Union{String, Vector}
+# All use of YAML.jl internals (`YAML._print`, node constructors) is kept in this file.
 
-Serialize an ASDF datatype to its YAML-representable form.
-"""
-asdf_datatype_yaml
+################################################################################
+# Scalars
 
-asdf_datatype_yaml(dt::AsciiDatatype) = ["ascii", dt.length]
-asdf_datatype_yaml(dt::Ucs4Datatype) = ["ucs4", dt.length]
+# A scalar already rendered to its exact YAML text. Its `_print` emits that text verbatim, unlike a
+# `String` (which YAML.jl would quote). We cannot instead override YAML.jl's own `_print(::Float64)`:
+# replacing another module's method is rejected during precompilation, and doing it from `__init__`
+# breaks downstream incremental compilation. So floats are rewritten to this additive type before
+# writing (see `yaml_compliant`).
+struct YAMLScalar
+    text::String
+end
+YAML._print(io::IO, val::YAMLScalar, level::Int = 0, ignore_level::Bool = false) = println(io, val.text)
 
-function asdf_datatype_yaml(dt::StructuredDatatype)
-    return map(dt.fields) do f
-        # To-do: replace with OrderedDict after https://github.com/JuliaAstro/ASDF.jl/pull/26
-        Dict("name" => f.name, "datatype" => asdf_datatype_yaml(f.datatype), "byteorder" => string(f.byteorder))
+# YAML 1.1 only resolves a float written in exponential form when its exponent carries an explicit
+# sign (`6.0e+23`, not `6.0e23`). Julia's `string` omits the `+`, and YAML.jl writes that verbatim,
+# so strict parsers (e.g., PyYAML used by the Python impl of `asdf`) read such values back as plain
+# *strings*, failing schema validation. Inserting the sign fixes the round-trip while keeping
+# Julia's shortest round-trippable digits. (`NaN`/`Inf` keep YAML's `.nan`/`.inf` spellings.)
+function yaml_float_string(val::AbstractFloat)
+    isfinite(val) || return isnan(val) ? ".NaN" : (val > 0 ? ".inf" : "-.inf")
+    return replace(string(val), r"[eE](?=[0-9])" => "e+")
+end
+
+# Rewrite inline ndarray data so every float is emitted in YAML-1.1-compliant form. Document
+# metadata gets the same treatment from `_convert_tree`. The data nests one list per dimension, the
+# first `shape` (last Julia) dimension outermost.
+yaml_compliant(val::AbstractFloat) = YAMLScalar(yaml_float_string(val))
+yaml_compliant(val::AbstractVector) = map(yaml_compliant, val)
+yaml_compliant(val::AbstractArray) = map(yaml_compliant, eachslice(val; dims = ndims(val)))
+yaml_compliant(val) = val
+
+const complex_tag = "tag:stsci.edu:asdf/core/complex-1.0.0"
+
+# Read a `!core/complex-1.0.0` value such as `1-1j`, `2.5J`, `-1` or `(1+2i)`: a real part, an
+# imaginary part marked by a `j`, `J`, `i` or `I` suffix, or both joined by the imaginary part's sign.
+function parse_complex(text::AbstractString)
+    s = strip(text)
+    if startswith(s, '(') && endswith(s, ')')
+        s = strip(s[2:(end - 1)])
     end
+    last(s) in "jJiI" || return complex(parse(Float64, s))
+    imaginary = chop(s)
+    # The imaginary part starts at the last sign that neither opens the value nor follows an exponent.
+    bytes = codeunits(imaginary)
+    k = findlast(i -> i > 1 && bytes[i] in UInt8.(('+', '-')) && !(bytes[i - 1] in UInt8.(('e', 'E'))), eachindex(bytes))
+    k === nothing && return complex(0.0, parse(Float64, imaginary))
+    return complex(parse(Float64, SubString(imaginary, 1, prevind(imaginary, k))), parse(Float64, SubString(imaginary, k)))
+end
+
+# Write a complex number in the `!core/complex-1.0.0` form, with the `i` suffix its schema recommends.
+function complex_string(z::Complex)
+    part(x) = isnan(x) ? "nan" : isinf(x) ? (x > 0 ? "inf" : "-inf") : string(x)
+    # Convert before taking the sign and magnitude: `abs(typemin(Int64))` overflows and stays negative.
+    x, y = Float64(real(z)), Float64(imag(z))
+    return string(part(x), signbit(y) ? "-" : "+", part(abs(y)), "i")
 end
 
 ################################################################################
+# Reading
 
-"""
-    parse_asdf_datatype(val) -> Union{Datatype, AsciiDatatype, Ucs4Datatype, StructuredDatatype}
-
-Parse a raw YAML datatype value into its corresponding ASDF datatype:
-
-- `AbstractString` (e.g. `"float32"`) --> [`Datatype`](@ref)
-- 2-element `AbstractVector` (e.g. `["ascii", 4]`) --> [`AsciiDatatype`](@ref) or [`Ucs4Datatype`](@ref)
-- `AbstractVector` of dicts --> [`StructuredDatatype`](@ref)
-
-Field-level `datatype` values within a structured dtype are parsed recursively,
-so `["ascii", N]` is valid as a field type.
-
-This is the inverse of [`asdf_datatype_yaml`](@ref).
-"""
-parse_asdf_datatype
-
-parse_asdf_datatype(val::AbstractString) = Datatype(val)
-
-function parse_asdf_datatype(val::AbstractVector)
-    # 2-element [kind, length] form: ["ascii", 4] or ["ucs4", 4]
-    if length(val) == 2 && val[1] isa AbstractString && val[2] isa Integer
-        n = Int(val[2])
-        if val[1] == "ascii"
-            return AsciiDatatype(n)
-        elseif val[1] == "ucs4"
-            return Ucs4Datatype(n)
-        else
-            throw(ArgumentError("Unknown string datatype kind: $(val[1])"))
-        end
-    end
-    fields = map(val) do d
-        name = d["name"]::String
-        dt = parse_asdf_datatype(d["datatype"])
-        bo = haskey(d, "byteorder") ? Byteorder(d["byteorder"]::String) : host_byteorder
-        StructuredField(name, dt, bo)
-    end
-    return StructuredDatatype(fields)
-end
+# YAML reads an empty list, such as the `shape: []` of a 0-dimensional array, as a `Vector{Any}`.
+int64_list(list) = Int64[x::Integer for x in list::AbstractVector]
 
 function make_construct_yaml_ndarray(block_headers::LazyBlockHeaders)
     # Track which too-old tags we have already warned about so each distinct tag is reported at
@@ -92,7 +99,92 @@ function make_construct_yaml_ndarray(block_headers::LazyBlockHeaders)
     return construct_yaml_ndarray
 end
 
+function make_construct_yaml_ndarray_chunk(block_headers::LazyBlockHeaders)
+    function construct_yaml_ndarray_chunk(constructor::YAML.Constructor, node::YAML.Node)
+        mapping = YAML.construct_mapping(constructor, node)
+        start = int64_list(mapping["start"])
+        ndarray = mapping["ndarray"]::NDArray
+        return NDArrayChunk(start, ndarray)
+    end
+    return construct_yaml_ndarray_chunk
+end
+
+function make_construct_yaml_chunked_ndarray(block_headers::LazyBlockHeaders)
+    function construct_yaml_chunked_ndarray(constructor::YAML.Constructor, node::YAML.Node)
+        mapping = YAML.construct_mapping(constructor, node)
+        shape = int64_list(mapping["shape"])
+        datatype = mapping["datatype"]
+        chunks = mapping["chunks"]::AbstractVector{NDArrayChunk}
+        return ChunkedNDArray(shape, datatype, chunks)
+    end
+    return construct_yaml_chunked_ndarray
+end
+
+"""
+    yaml_constructors(lazy_block_headers::LazyBlockHeaders; extensions)
+
+The YAML constructors that [`ASDF.load_file`](@ref) reads a tree with: those of YAML.jl, and one for each
+ASDF tag that has a Julia representation. The arrays they construct find their blocks through
+`lazy_block_headers`. See [`ASDF.load_file`](@ref) for `extensions`.
+"""
+function yaml_constructors(lazy_block_headers::LazyBlockHeaders; extensions)
+    # These core container tags carry no behavior of their own (we just want their mapping
+    # contents), but the tag itself is provenance worth keeping, so wrap them in a `TaggedMapping`
+    # that round-trips the tag on write.
+    tagged_map_constructor = (constructor, node) -> TaggedMapping(node.tag, YAML.construct_mapping(OrderedDict{Any, Any}, constructor, node))
+    asdf_constructors = copy(YAML.default_yaml_constructors)
+    delete!(asdf_constructors, "tag:yaml.org,2002:map")  # Let dicttype= handle plain maps
+    asdf_constructors["tag:stsci.edu:asdf/core/asdf-1.1.0"] = tagged_map_constructor
+    asdf_constructors["tag:stsci.edu:asdf/core/software-1.0.0"] = tagged_map_constructor
+    asdf_constructors["tag:stsci.edu:asdf/core/extension_metadata-1.0.0"] = tagged_map_constructor
+    asdf_constructors[complex_tag] = (constructor, node) -> parse_complex(YAML.construct_scalar(constructor, node))
+
+    if extensions
+        # Use fallbacks for now. Track which unrecognized tags we have already
+        # warned about so each distinct tag is reported at most once per load.
+        warned_tags = Set{Any}()
+        asdf_constructors[nothing] = (constructor, node) -> begin
+            if node.tag ∉ warned_tags
+                push!(warned_tags, node.tag)
+                @warn "Unrecognized tag encountered while loading; falling back to a generic representation" tag = node.tag
+            end
+            # Wrap in a `Tagged*` type so the unrecognized tag is retained and round-trips on write.
+            if node isa YAML.MappingNode
+                return TaggedMapping(node.tag, YAML.construct_mapping(OrderedDict{Any, Any}, constructor, node))
+            elseif node isa YAML.SequenceNode
+                return TaggedSequence(node.tag, YAML.construct_sequence(constructor, node))
+            else
+                return TaggedScalar(node.tag, YAML.construct_scalar(constructor, node))
+            end
+        end
+    end
+
+    construct_yaml_ndarray = make_construct_yaml_ndarray(lazy_block_headers)
+    construct_yaml_chunked_ndarray = make_construct_yaml_chunked_ndarray(lazy_block_headers)
+    construct_yaml_ndarray_chunk = make_construct_yaml_ndarray_chunk(lazy_block_headers)
+
+    asdf_constructors′ = copy(asdf_constructors)
+    # One constructor handles every ndarray schema version we accept; the per-datatype minimum
+    # is enforced inside it via `min_ndarray_version`.
+    for v in (v"1.0.0", v"1.1.0")
+        asdf_constructors′["tag:stsci.edu:asdf/core/ndarray-$v"] = construct_yaml_ndarray
+    end
+    asdf_constructors′["tag:stsci.edu:asdf/core/ndarray-chunk-1.0.0"] = construct_yaml_ndarray_chunk
+    asdf_constructors′["tag:stsci.edu:asdf/core/chunked-ndarray-1.0.0"] = construct_yaml_chunked_ndarray
+    return asdf_constructors′
+end
+
 ################################################################################
+# Writing
+
+# Render a tag for output. An ASDF file declares `%TAG ! tag:stsci.edu:asdf/`, so tags under that
+# namespace are written in the `!core/...` shorthand (matching how the writer emits
+# `!core/asdf-1.1.0`, `!core/ndarray-...`, etc.); any other tag uses the verbose `!<uri>` form.
+# Both parse back to the same tag.
+function shorthand_tag(tag::AbstractString)
+    prefix = "tag:stsci.edu:asdf/"
+    return startswith(tag, prefix) ? "!" * chopprefix(tag, prefix) : "!<" * tag * ">"
+end
 
 # Serialize a tagged node by emitting its tag right before the wrapped value, mirroring how
 # `NDArrayWrapper` writes `!core/ndarray-1.1.0`. The YAML writer breaks the line after the key only
@@ -118,57 +210,6 @@ function YAML._print(io::IO, val::NDArray, level::Int = 0, ignore_level::Bool = 
     return YAML._print(io, NDArrayWrapper(val[]; compression = C_None), level, ignore_level)
 end
 
-# YAML 1.1 only resolves a float written in exponential form when its exponent carries an explicit
-# sign (`6.0e+23`, not `6.0e23`). Julia's `string` omits the `+`, and YAML.jl writes that verbatim,
-# so strict parsers (e.g., PyYAML used by the Python impl of `asdf`) read such values back as plain
-# *strings*, failing schema validation. Inserting the sign fixes the round-trip while keeping
-# Julia's shortest round-trippable digits. (`NaN`/`Inf` keep YAML's `.nan`/`.inf` spellings.)
-function yaml_float_string(val::AbstractFloat)
-    isfinite(val) || return isnan(val) ? ".NaN" : (val > 0 ? ".inf" : "-.inf")
-    return replace(string(val), r"[eE](?=[0-9])" => "e+")
-end
-
-# Rewrite inline ndarray data so every float is emitted in YAML-1.1-compliant form. Document
-# metadata gets the same treatment from `_convert_tree`. The data nests one list per dimension, the
-# first `shape` (last Julia) dimension outermost.
-yaml_compliant(val::AbstractFloat) = YAMLScalar(yaml_float_string(val))
-yaml_compliant(val::AbstractVector) = map(yaml_compliant, val)
-yaml_compliant(val::AbstractArray) = map(yaml_compliant, eachslice(val; dims = ndims(val)))
-yaml_compliant(val) = val
-
-################################################################################
-
-function make_construct_yaml_ndarray_chunk(block_headers::LazyBlockHeaders)
-    function construct_yaml_ndarray_chunk(constructor::YAML.Constructor, node::YAML.Node)
-        mapping = YAML.construct_mapping(constructor, node)
-        start = int64_list(mapping["start"])
-        ndarray = mapping["ndarray"]::NDArray
-        return NDArrayChunk(start, ndarray)
-    end
-    return construct_yaml_ndarray_chunk
-end
-
-function make_construct_yaml_chunked_ndarray(block_headers::LazyBlockHeaders)
-    function construct_yaml_chunked_ndarray(constructor::YAML.Constructor, node::YAML.Node)
-        mapping = YAML.construct_mapping(constructor, node)
-        shape = int64_list(mapping["shape"])
-        datatype = mapping["datatype"]
-        chunks = mapping["chunks"]::AbstractVector{NDArrayChunk}
-        return ChunkedNDArray(shape, datatype, chunks)
-    end
-    return construct_yaml_chunked_ndarray
-end
-
-################################################################################
-
-function YAML.write(file::ASDFFile)
-    return "[ASDF file \"$(file.filename)\"]\n" * YAML.write(file.metadata)
-end
-
-################################################################################
-################################################################################
-################################################################################
-
 function YAML._print(io::IO, val::ASDFLibrary, level::Int = 0, ignore_level::Bool = false)
     println(io, "!core/software-1.0.0")
     library = OrderedDict(:name => val.name, :author => val.author, :homepage => val.homepage, :version => val.version)
@@ -189,7 +230,6 @@ function YAML._print(io::IO, val::NDArrayWrapper, level::Int = 0, ignore_level::
             # :strides => ::Vector{Int64},
         )
     else
-        global blocks
         source = length(blocks.arrays)
         # `write_file()` has a corresponding `push!()` to `blocks.positions`
         push!(blocks.arrays, val)
@@ -211,4 +251,8 @@ function YAML._print(io::IO, val::NDArrayWrapper, level::Int = 0, ignore_level::
     # `ignore_level` (set for a list item) would put its first key at column 0.
     println(io, "!core/ndarray-1.1.0")
     return YAML._print(io, ndarray, level)
+end
+
+function YAML.write(file::ASDFFile)
+    return "[ASDF file \"$(file.filename)\"]\n" * YAML.write(file.metadata)
 end
