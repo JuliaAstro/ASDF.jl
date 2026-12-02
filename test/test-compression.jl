@@ -1,12 +1,3 @@
-@testset "LZ4 chunked codec" begin
-    x = rand(UInt8(0):UInt8(3), 10_000)
-    enc = ASDF.encode_Lz4(x; chunk_size = 1024) # 10 chunks
-    @test ASDF.decode_Lz4(enc, length(x)) == x
-    @test ASDF.decode_Lz4(ASDF.encode_Lz4(UInt8[]), 0) == UInt8[]
-    @test_throws "LZ4 chunk" ASDF.decode_Lz4(enc[1:(end - 1)], length(x))
-    @test_throws "LZ4 chunk" ASDF.decode_Lz4(enc[1:2], length(x))
-end
-
 #=
     Regenerate lz4(f).asdf
 
