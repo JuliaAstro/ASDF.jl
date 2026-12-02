@@ -99,11 +99,11 @@ function decode_Lz4(data)
             payload_len = compressed_chunk_size - 4
             payload = @view data[pos:(pos + payload_len - 1)]
             pos += payload_len
-            item = decode(
+            chunk = decode(
                 LZ4BlockCodec(), payload;
                 max_size = uncompressed_chunk_size, size_hint = uncompressed_chunk_size,
             )
-            append!(out, item)
+            append!(out, chunk)
         end
 
         return out
@@ -114,13 +114,19 @@ end
 # Encoding
 
 """
-    compress(input::AbstractVector{UInt8}, compression::Compression; lz4_layout::Symbol, typesize::Int)
+    compress(
+        input::AbstractVector{UInt8}, compression::Compression;
+        lz4_layout::Symbol, typesize::Int
+    )
 
 Encodes the bytes of a block. `lz4_layout` selects the layout of `C_Lz4` data (see
 [`ASDF.NDArrayWrapper`](@ref)), and `typesize` is the size in bytes of one element,
 which `C_Blosc` shuffles by.
 """
-function compress(input::AbstractVector{UInt8}, compression::Compression; lz4_layout::Symbol, typesize::Int)
+function compress(
+        input::AbstractVector{UInt8}, compression::Compression;
+        lz4_layout::Symbol, typesize::Int
+    )
     if compression == C_None
         data = input
     elseif compression == C_Lz4 && lz4_layout == :block

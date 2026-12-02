@@ -86,11 +86,7 @@ function _convert_tree_children(value::AbstractDict, active)
         end
         # `:a` and `"a"` are distinct Julia keys but the same YAML key.
         if haskey(converted, key)
-            throw(
-                ArgumentError(
-                    "ASDF mapping key $(repr(key)) occurs more than once after key normalization"
-                )
-            )
+            throw(ArgumentError("ASDF mapping key $(repr(key)) occurs more than once after key normalization"))
         end
         converted[key] = _convert_tree(item, active)
     end

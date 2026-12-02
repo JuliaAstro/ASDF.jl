@@ -20,7 +20,7 @@ function AbstractTrees.printnode(io::IO, n::ASDFTreeNode)
         return
     end
     val = n.value
-    VT = typeof(n.value)
+    VT = typeof(val)
     if val isa AbstractDict
         print(io, n.key, "::", nameof(VT))
     elseif val isa NDArray

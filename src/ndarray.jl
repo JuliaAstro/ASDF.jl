@@ -272,10 +272,8 @@ function Base.getindex(ndarray::NDArray)
     computed_strides = sizeof(eltype(data)) .* Base.strides(data)
     expected_strides = Tuple(reverse(ndarray.strides))
     data_shape = size(data)
-    if (
-            sizeof(eltype(data)) == itemsize(ndarray.datatype) && !isempty(data) &&
-                any(data_shape[i] > 1 && computed_strides[i] != expected_strides[i] for i in eachindex(data_shape))
-        )
+    same_itemsize = sizeof(eltype(data)) == itemsize(ndarray.datatype) && !isempty(data)
+    if same_itemsize && any(data_shape[i] > 1 && computed_strides[i] != expected_strides[i] for i in eachindex(data_shape))
         error("`data` has different stride from `ndarray.strides`")
     end
 

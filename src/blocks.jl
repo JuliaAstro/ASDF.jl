@@ -38,7 +38,7 @@ The block occupies the following byte range within `io`, starting at `position`:
 |                                |                      |             |
 | :--                            | :--                  | :--         |
 | `[position]`                   | 4 bytes              | magic token |
-| `[position + 4]`               | 2 bytes              | header_size  (big-endian UInt16) |
+| `[position + 4]`               | 2 bytes              | header_size (big-endian UInt16) |
 | `[position + 6]`               | header_size bytes    | extended header fields |
 | `[position + 6 + header_size]` | allocated_size bytes | data payload |
 
