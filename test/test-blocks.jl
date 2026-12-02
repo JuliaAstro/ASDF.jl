@@ -51,6 +51,17 @@ end
     )
 end
 
+@testset "write_block" begin
+    # A block is stored uncompressed unless compression makes it smaller.
+    for (input, stored) in ((repeat(UInt8[1, 2, 3, 4], 100), ASDF.C_Zstd), (UInt8[5, 6, 7, 8], ASDF.C_None))
+        io = IOBuffer(read = true, write = true)
+        ASDF.write_block(io, input, ASDF.C_Zstd; lz4_layout = :block, typesize = 1)
+        header = ASDF.read_block_header(io, Int64(0); validate_checksum = true)
+        @test header.compression == ASDF.compression_keys[stored]
+        @test ASDF.read_block(header) == input
+    end
+end
+
 @testset "construction" begin
     b = ASDF.Blocks()
     @test isempty(b)
