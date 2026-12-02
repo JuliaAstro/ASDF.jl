@@ -37,10 +37,11 @@ img_sci = let
 end
 
 telescope = af["roman"]["meta"]["telescope"]
-instr     = af["roman"]["meta"]["instrument"]["name"]
-filt      = af["roman"]["meta"]["instrument"]["optical_element"]
+instr = af["roman"]["meta"]["instrument"]["name"]
+filt = af["roman"]["meta"]["instrument"]["optical_element"]
 
-fig, ax, hm = heatmap(img_sci;
+fig, ax, hm = heatmap(
+    img_sci;
     axis = (;
         xlabel = "X",
         ylabel = "Y",

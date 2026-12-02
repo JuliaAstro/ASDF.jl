@@ -39,8 +39,8 @@ The block occupies the following byte range within `io`, starting at `position`:
 | :--                            | :--                  | :--         |
 | `[position]`                   | 4 bytes              | magic token |
 | `[position + 4]`               | 2 bytes              | header_size  (big-endian UInt16) |
-| `[position + 6]`               | header_size bytes    |      extended header fields |
-| `[position + 6 + header_size]` | allocated_size bytes |  data payload |
+| `[position + 6]`               | header_size bytes    | extended header fields |
+| `[position + 6 + header_size]` | allocated_size bytes | data payload |
 
 The extended header (always 48 bytes in the current implementation) contains, in
 order: `flags` (4 B), `compression` (4 B), `allocated_size` (8 B), `used_size` (8 B),
@@ -77,7 +77,7 @@ the same `LazyBlockHeaders` instance. When `ndarray[]` is called, it indexes int
 
 ```julia
 header = ndarray.lazy_block_headers.block_headers[ndarray.source + 1]
-data   = ASDF.read_block(header)
+data = ASDF.read_block(header)
 ```
 
 Because `block_headers` is populated after all `NDArray` objects are constructed, no array
@@ -162,11 +162,14 @@ function read_block_header(io::IO, position::Int64; validate_checksum::Bool)
         error("ASDF file header incorrectly specifies amount of space to use")
     end
 
-    return BlockHeader(io, position, token, header_size, flags, compression, allocated_size, used_size, data_size, checksum, validate_checksum)
+    return BlockHeader(
+        io, position, token, header_size, flags, compression,
+        allocated_size, used_size, data_size, checksum, validate_checksum
+    )
 end
 
 """
-    find_all_blocks(io::IO, pos::Int64=Int64(0); validate_checksum::Bool)
+    find_all_blocks(io::IO, pos::Int64 = Int64(0); validate_checksum::Bool)
 
 Scans an `IO` stream and returns all [`ASDF.BlockHeader`](@ref) values found.
 """
@@ -220,13 +223,19 @@ end
 # Writing
 
 """
-    write_block(io::IO, input::AbstractVector{UInt8}, compression::Compression; lz4_layout::Symbol, typesize::Int)
+    write_block(
+        io::IO, input::AbstractVector{UInt8}, compression::Compression;
+        lz4_layout::Symbol, typesize::Int
+    )
 
-Writes `input` to `io` as one binary block: the header that [`ASDF.read_block_header`](@ref) parses, followed by
-the data, compressed with [`ASDF.compress`](@ref). The block is stored uncompressed if compressing it would
-not make it smaller.
+Writes `input` to `io` as one binary block: the header that [`ASDF.read_block_header`](@ref) parses,
+followed by the data, compressed with [`ASDF.compress`](@ref).
+The block is stored uncompressed if compressing it would not make it smaller.
 """
-function write_block(io::IO, input::AbstractVector{UInt8}, compression::Compression; lz4_layout::Symbol, typesize::Int)
+function write_block(
+        io::IO, input::AbstractVector{UInt8}, compression::Compression;
+        lz4_layout::Symbol, typesize::Int
+    )
     pos = position(io)
 
     max_header_size = 6 + 48
@@ -287,7 +296,8 @@ end
 """
     write_block_index(io::IO, positions)
 
-Writes the block index, the YAML document that ends a file and lists the offset of every block in `positions`.
+Writes the block index, the YAML document that ends a file and lists the offset
+of every block in `positions`.
 """
 function write_block_index(io::IO, positions)
     println(io, "#ASDF BLOCK INDEX")

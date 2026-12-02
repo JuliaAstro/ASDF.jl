@@ -23,7 +23,8 @@ struct ASDFFile
     lazy_block_headers::LazyBlockHeaders
 end
 
-ASDFFile(filename::AbstractString, metadata::AbstractDict, lazy_block_headers::LazyBlockHeaders) = ASDFFile(filename, OrderedDict{Any, Any}(metadata), lazy_block_headers)
+ASDFFile(filename::AbstractString, metadata::AbstractDict, lazy_block_headers::LazyBlockHeaders) =
+    ASDFFile(filename, OrderedDict{Any, Any}(metadata), lazy_block_headers)
 
 Base.getindex(af::ASDFFile, key) = af.metadata[key]
 Base.setindex!(af::ASDFFile, value, key) = (af.metadata[key] = value)

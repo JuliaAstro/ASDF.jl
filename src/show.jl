@@ -14,17 +14,33 @@ AbstractTrees.children(n::ASDFTreeNode) =
 vector_typelabel(v::Vector) = "Vector{$(nameof(eltype(v)))}"
 vector_typelabel(v::AbstractVector) = string(nameof(typeof(v)))
 
-AbstractTrees.printnode(io::IO, n::ASDFTreeNode) =
-    n.key === nothing ? print(io, basename(n.value.filename)) :
-    n.value isa AbstractDict ? print(io, n.key, "::", nameof(typeof(n.value))) :
-    n.value isa NDArray ? print(io, n.key, "::", nameof(typeof(n.value)), " | shape = ", n.value.shape, ", datatype = ", materialized_eltype(n.value.datatype)) :
-    n.value isa AbstractVector ? print(io, n.key, "::", vector_typelabel(n.value), " | shape = ", size(n.value)) :
-    print(io, n.key, "::", typeof(n.value), " | ", n.value)
+function AbstractTrees.printnode(io::IO, n::ASDFTreeNode)
+    if n.key === nothing
+        print(io, basename(n.value.filename))
+        return
+    end
+    val = n.value
+    VT = typeof(n.value)
+    if val isa AbstractDict
+        print(io, n.key, "::", nameof(VT))
+    elseif val isa NDArray
+        print(
+            io, n.key, "::", nameof(VT),
+            " | shape = ", val.shape, ", datatype = ", materialized_eltype(val.datatype)
+        )
+    elseif val isa AbstractVector
+        print(io, n.key, "::", vector_typelabel(val), " | shape = ", size(val))
+    else
+        print(io, n.key, "::", VT, " | ", val)
+    end
+    return
+end
 
 """
     info(io::IO, af::ASDFFile; max_rows = 20)
 
-Display up to `max_rows` lines of `af` tree. `Base.show` calls this function internally to display this type. Set `max_rows = Inf` to display all rows.
+Display up to `max_rows` lines of `af` tree. `Base.show` calls this function
+internally to display this type. Set `max_rows = Inf` to display all rows.
 
 ## Examples
 

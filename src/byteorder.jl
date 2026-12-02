@@ -13,7 +13,8 @@ const string_byteorder_dict = Dict{String, Byteorder}(val => key for (key, val) 
 """
     ASDF.Byteorder(str::AbstractString)::Byteorder
 
-Convenience conversion for [`ASDF.Byteorder`](@ref). Inverse of [`Base.string(byteorder::Byteorder)`](@ref).
+Convenience conversion for [`ASDF.Byteorder`](@ref).
+Inverse of [`Base.string(byteorder::Byteorder)`](@ref).
 
 # Examples
 
@@ -27,7 +28,8 @@ Byteorder(str::AbstractString) = string_byteorder_dict[str]
 """
     string(byteorder::Byteorder)::AbstractString
 
-Convenience conversion for [`ASDF.Byteorder`](@ref). Inverse of [`ASDF.Byteorder(str::AbstractString)`](@ref).
+Convenience conversion for [`ASDF.Byteorder`](@ref).
+Inverse of [`ASDF.Byteorder(str::AbstractString)`](@ref).
 
 # Examples
 
@@ -54,11 +56,15 @@ big2native_U16(bytes::AbstractVector{UInt8}) = (UInt16(bytes[1]) << 8) | bytes[2
 big2native_U32(bytes::AbstractVector{UInt8}) = (UInt32(big2native_U16(@view bytes[1:2])) << 16) | big2native_U16(@view bytes[3:4])
 big2native_U64(bytes::AbstractVector{UInt8}) = (UInt64(big2native_U32(@view bytes[1:4])) << 32) | big2native_U32(@view bytes[5:8])
 # Read a 4-byte little-endian UInt32 (used for lz4.block store_size prefix)
-little2native_U32(bytes::AbstractVector{UInt8}) = (UInt32(bytes[1])) | (UInt32(bytes[2]) << 8) | (UInt32(bytes[3]) << 16) | (UInt32(bytes[4]) << 24)
+little2native_U32(bytes::AbstractVector{UInt8}) =
+    UInt32(bytes[1]) | (UInt32(bytes[2]) << 8) | (UInt32(bytes[3]) << 16) | (UInt32(bytes[4]) << 24)
 
 native2big_U8(val::UInt8) = UInt8[val]
 native2big_U16(val::UInt16) = UInt8[(val >>> 0x08) & 0xff, (val >>> 0x00) & 0xff]
-native2big_U32(val::UInt32) = UInt8[(val >>> 0x18) & 0xff, (val >>> 0x10) & 0xff, (val >>> 0x08) & 0xff, (val >>> 0x00) & 0xff]
+native2big_U32(val::UInt32) = UInt8[
+    (val >>> 0x18) & 0xff, (val >>> 0x10) & 0xff,
+    (val >>> 0x08) & 0xff, (val >>> 0x00) & 0xff,
+]
 function native2big_U64(val::UInt64)
     return UInt8[
         (val >>> 0x38) & 0xff,
