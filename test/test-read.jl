@@ -60,3 +60,24 @@ end
 @testset "helper functions" begin
     @test ASDF.big2native_U8(UInt8[5, 6, 7]) == 0x05
 end
+
+@testset "ASDFFile keys" begin
+    file_keys_map = Dict(
+        "basic.asdf" => ["asdf_library", "history", "data"],
+        "unicode_spp.asdf" => ["asdf_library", "history", "datatype<U", "datatype>U"],
+        "structured.asdf" => ["asdf_library", "history", "structured"],
+        "scalars.asdf" => ["asdf_library", "history", "float", "int", "string"]
+    )
+    @testset "$fname" for (fname, keyset) in pairs(file_keys_map)
+        loadstreaming(joinpath("data", "asdf-1.6.0", fname)) do asdf
+            @test collect(keys(asdf)) == keyset
+            @test haskey(asdf, first(keyset))
+            @test all(asdf[k] === v for (k, v) in pairs(asdf))
+        end
+    end
+    af = ASDF.ASDFFile("", Dict("a" => 1), ASDF.LazyBlockHeaders())
+    @test setindex!(af, 2, "b") === af
+    @test delete!(af, "a") === af
+    @test !haskey(af, "a")
+    @test collect(keys(af)) == ["b"]
+end
