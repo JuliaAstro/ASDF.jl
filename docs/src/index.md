@@ -54,6 +54,8 @@ which can be loaded back with FileIO.jl's generic [`load`](@ref) function:
 af = load("intro.asdf")
 ```
 
+`load` keeps the file open so that array data can be read on demand. Call `close(af)` when done, or use [`loadstreaming`](@ref) with a `do` block to close it automatically.
+
 This is stored as an [`ASDF.ASDFFile`](@ref). To change the number of rows shown, pass this object to [`ASDF.info`](@ref):
 
 ```@example intro
