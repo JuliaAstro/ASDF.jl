@@ -12,10 +12,15 @@ Reads an ASDF file from disk.
 | `extensions`        | When `true`, unknown YAML tags are parsed leniently (as maps, sequences, or scalars) instead of raising an error, and a warning naming each unrecognized tag is emitted (once per distinct tag). The tag is retained (see [`ASDF.TaggedMapping`](@ref)) so the node round-trips unchanged on write. |
 | `validate_checksum` | When `true`, each block's MD5 checksum is verified against the stored value                                      |
 
-Block data is located lazily. Block headers are scanned after the YAML is parsed, and array data (`ndarray`) is read only when [`Base.getindex(ndarray::NDArray)`](@ref) is called, i.e., `ndarray[]`.
+Block data is located lazily. Block headers are scanned after the YAML is parsed,
+and array data (`ndarray`) is read only when [`Base.getindex(ndarray::NDArray)`](@ref)
+is called, i.e., `ndarray[]`.
 
 !!! note "File handle lifetime"
-    The file handle opened by `load_file` is retained for the lifetime of the returned [`ASDF.ASDFFile`](@ref) so that block data can be read on demand. Do not move, truncate, or overwrite the source file while any [`ASDF.NDArray`](@ref) from it may still be accessed.
+    The file handle opened by `load_file` is retained for the lifetime of the
+    returned [`ASDF.ASDFFile`](@ref) so that block data can be read on demand.
+    Do not move, truncate, or overwrite the source file while any
+    [`ASDF.NDArray`](@ref) from it may still be accessed.
 """
 function load_file(filename::AbstractString; extensions = false, validate_checksum = true)
     lazy_block_headers = LazyBlockHeaders()
@@ -170,7 +175,7 @@ function write_file(filename::AbstractString, document::AbstractDict)
             for array in blocks.arrays
                 push!(blocks.positions, position(io))
                 typesize = itemsize(infer_asdf_datatype(eltype(array.array)))
-                write_block(io, block_bytes(array), array.compression; lz4_layout = array.lz4_layout, typesize)
+                write_block(io, block_bytes(array), array.compression; array.lz4_layout, typesize)
             end
             # Global `blocks` should have valid state: number of arrays matches number of `positions`.
             # If not, check that `write_file()` and `YAML._print()` match.
