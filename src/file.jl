@@ -8,9 +8,10 @@ with the binary block infrastructure needed to lazily materialize any array data
 
 | Field                 | Description |
 | :-------------------- | :---------- |
-| `filename`            | Path of the file on disk, as passed to [`ASDF.load_file`](@ref). Used for display and diagnostics only: block data is read through the file handle that `load_file` leaves open, not by reopening this path. |
+| `filename`            | Path of the file on disk, as passed to [`ASDF.load_file`](@ref). Used for display and diagnostics only: block data is read through `io`, not by reopening this path. |
 | `metadata`            | The fully parsed YAML tree. Keys are strings matching the top-level YAML keys. Values may be any Julia type produced by the YAML constructors, including [`ASDF.NDArray`](@ref), [`ASDF.ChunkedNDArray`](@ref), nested `Dict`s, `Vector`s, and scalars. |
 | `lazy_block_headers`  | All binary block headers found in the file, scanned once at load time. Shared by reference with every [`ASDF.NDArray`](@ref) in `metadata`, allowing them to locate and read their backing blocks on demand. |
+| `io`                  | The file handle that `load_file` opened, kept open so block data can be read on demand, or `nothing` for an `ASDFFile` built in memory. Released by `close(af)`. |
 
 `metadata` is stored as an `OrderedDict{Any, Any}` so top-level key order is preserved. The
 constructor accepts any `AbstractDict` and builds this from its pairs, so a plain `Dict` may
@@ -21,13 +22,17 @@ struct ASDFFile
     filename::AbstractString
     metadata::OrderedDict{Any, Any}
     lazy_block_headers::LazyBlockHeaders
+    io::Union{IO, Nothing}
 end
 
-ASDFFile(filename::AbstractString, metadata::AbstractDict, lazy_block_headers::LazyBlockHeaders) =
-    ASDFFile(filename, OrderedDict{Any, Any}(metadata), lazy_block_headers)
+ASDFFile(
+    filename::AbstractString, metadata::AbstractDict, lazy_block_headers::LazyBlockHeaders,
+    io::Union{IO, Nothing} = nothing,
+) = ASDFFile(filename, OrderedDict{Any, Any}(metadata), lazy_block_headers, io)
 
 Base.getindex(af::ASDFFile, key) = af.metadata[key]
 Base.setindex!(af::ASDFFile, value, key) = (af.metadata[key] = value)
+Base.close(af::ASDFFile) = isnothing(af.io) ? nothing : close(af.io)
 
 ################################################################################
 # Software

@@ -19,6 +19,33 @@
     ]
 end
 
+@testset "Close file" begin
+    path = joinpath("data", "asdf-1.6.0", "basic.asdf")
+
+    af = load(path)
+    @test isopen(af.io)
+    close(af)
+    @test !isopen(af.io)
+    @test_throws "file has been closed" af["data"][]
+
+    @test ASDF.load_file(af -> af["data"][], path) == 0:7
+    nd = ASDF.load_file(af -> af["data"], path)
+    @test_throws "file has been closed" nd[]
+
+    @test loadstreaming(af -> af["data"][], path) == 0:7
+    nd = loadstreaming(af -> af["data"], path)
+    @test_throws "file has been closed" nd[]
+
+    io = nothing
+    @test_throws "boom" ASDF.load_file(path) do af
+        io = af.io
+        error("boom")
+    end
+    @test !isopen(io)
+
+    @test close(ASDF.ASDFFile("", Dict(), ASDF.LazyBlockHeaders())) === nothing
+end
+
 @testset "find_first_block" begin
     io = IOBuffer([zeros(UInt8, 10); ASDF.block_magic_token; zeros(UInt8, 50)])
     @test ASDF.find_first_block(io) == Int64(10)
