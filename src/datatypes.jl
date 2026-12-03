@@ -268,8 +268,7 @@ asdf_datatype_yaml(dt::Ucs4Datatype) = ["ucs4", dt.length]
 
 function asdf_datatype_yaml(dt::StructuredDatatype)
     return map(dt.fields) do f
-        # To-do: replace with OrderedDict after https://github.com/JuliaAstro/ASDF.jl/pull/26
-        Dict("name" => f.name, "datatype" => asdf_datatype_yaml(f.datatype), "byteorder" => string(f.byteorder))
+        OrderedDict("name" => f.name, "datatype" => asdf_datatype_yaml(f.datatype), "byteorder" => string(f.byteorder))
     end
 end
 
