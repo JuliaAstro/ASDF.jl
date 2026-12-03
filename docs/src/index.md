@@ -60,7 +60,7 @@ This is stored as an [`ASDF.ASDFFile`](@ref). To change the number of rows shown
 ASDF.info(af; max_rows = 3)
 ```
 
-It contains a `metadata` field, which is a new dictionary that merges information about this library (stored under the `asdf_library` key) with the original user-defined `af_payload` dictionary. For convenience, `af.metadata[<key>]` can be accessed directly as `af[key]`. Since the underlying data is a dictionary, it can be modified in the standard way:
+It contains a `metadata` field, which is a new dictionary that merges information about this library (stored under the `asdf_library` key) with the original user-defined `af_payload` dictionary. For convenience, `af.metadata[<key>]` can be accessed directly as `af[key]`, and `keys(af)` lists the top-level keys. Since the underlying data is a dictionary, it can be modified in the standard way:
 
 ```@example intro
 af["field_1"] = [50, 60, 70, 80]

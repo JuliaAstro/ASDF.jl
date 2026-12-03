@@ -41,8 +41,15 @@ end
         "structured.asdf" => ["asdf_library", "history", "structured"],
         "scalars.asdf" => ["asdf_library", "history", "float", "int", "string"]
     )
-    for (fname, keyset) in pairs(file_keys_map)
+    @testset "$fname" for (fname, keyset) in pairs(file_keys_map)
         asdf = load(joinpath("data", "asdf-1.6.0", fname))
         @test collect(keys(asdf)) == keyset
+        @test haskey(asdf, first(keyset))
+        @test all(asdf[k] === v for (k, v) in pairs(asdf))
     end
+    af = ASDF.ASDFFile("", Dict("a" => 1), ASDF.LazyBlockHeaders())
+    @test setindex!(af, 2, "b") === af
+    @test delete!(af, "a") === af
+    @test !haskey(af, "a")
+    @test collect(keys(af)) == ["b"]
 end
