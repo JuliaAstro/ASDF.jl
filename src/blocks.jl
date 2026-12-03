@@ -191,6 +191,7 @@ end
 Uses an [`ASDF.BlockHeader`](@ref) to read, verify, and decompress the data payload.
 """
 function read_block(header::BlockHeader)
+    isopen(header.io) || throw(ArgumentError("Cannot read block data: the file has been closed"))
     block_data_start = header.position + 6 + header.header_size
     seek(header.io, block_data_start)
     data = Array{UInt8}(undef, header.used_size)

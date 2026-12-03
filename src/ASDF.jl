@@ -11,11 +11,11 @@ using PkgVersion: PkgVersion
 using StridedViews: StridedView
 using YAML: YAML
 using OrderedCollections: OrderedDict
-using FileIO: @format_str, File, load, save
+using FileIO: @format_str, File, load, loadstreaming, save
 using AbstractTrees: AbstractTrees
 using Dates: Date, DateTime
 
-export load, save
+export load, loadstreaming, save
 
 # Each file defines one concept: its types together with the methods that implement them.
 # They are included in dependency order, so a type is always defined before a method dispatches on it.

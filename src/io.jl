@@ -3,8 +3,10 @@
 
 """
     load_file(filename::AbstractString; extensions = false, validate_checksum = true)
+    load_file(f::Function, filename::AbstractString; kwargs...)
 
-Reads an ASDF file from disk.
+Reads an ASDF file from disk. The second form calls `f` on the loaded
+[`ASDF.ASDFFile`](@ref), closes the file, and returns the result of `f`.
 
 | Parameter           | Description                                                                                                      |
 | :------------------ | :--------------------------------------------------------------------------------------------------------------- |
@@ -17,19 +19,40 @@ and array data (`ndarray`) is read only when [`Base.getindex(ndarray::NDArray)`]
 is called, i.e., `ndarray[]`.
 
 !!! note "File handle lifetime"
-    The file handle opened by `load_file` is retained for the lifetime of the
-    returned [`ASDF.ASDFFile`](@ref) so that block data can be read on demand.
+    The file handle opened by `load_file` stays open so that block data can be
+    read on demand, until `close(af)` is called or the do-block form returns.
+    Array data not yet read (`ndarray[]`) cannot be read after that.
     Do not move, truncate, or overwrite the source file while any
     [`ASDF.NDArray`](@ref) from it may still be accessed.
+
+```julia
+data = ASDF.load_file("myfile.asdf") do af
+    af["field_1"][]
+end
+```
 """
 function load_file(filename::AbstractString; extensions = false, validate_checksum = true)
     lazy_block_headers = LazyBlockHeaders()
     constructors = yaml_constructors(lazy_block_headers; extensions)
     io = open(filename, "r")
-    metadata = YAML.load(io, constructors; dicttype = OrderedDict{Any, Any})
-    # lazy_block_headers.block_headers = find_all_blocks(io, position(io))
-    lazy_block_headers.block_headers = find_all_blocks(io; validate_checksum)
-    return ASDFFile(filename, metadata, lazy_block_headers)
+    try
+        metadata = YAML.load(io, constructors; dicttype = OrderedDict{Any, Any})
+        # lazy_block_headers.block_headers = find_all_blocks(io, position(io))
+        lazy_block_headers.block_headers = find_all_blocks(io; validate_checksum)
+        return ASDFFile(filename, metadata, lazy_block_headers, io)
+    catch
+        close(io)
+        rethrow()
+    end
+end
+
+function load_file(f::Function, filename::AbstractString; kwargs...)
+    af = load_file(filename; kwargs...)
+    try
+        return f(af)
+    finally
+        close(af)
+    end
 end
 
 """
@@ -65,6 +88,24 @@ function fileio_load(f::File{format"ASDF"}; kwargs...)
 end
 
 @doc (@doc fileio_load) load
+
+"""
+    loadstreaming(f::Function, filename::AbstractString)
+    loadstreaming(filename::AbstractString)
+
+Like [`load`](@ref), but closes the file when `f` returns, so read any array data
+(`ndarray[]`) inside `f`. Without `f`, call `close` on the returned
+[`ASDF.ASDFFile`](@ref) when done.
+
+```julia
+data = loadstreaming("myfile.asdf") do af
+    af["field_1"][]
+end
+```
+"""
+fileio_loadstreaming(f::File{format"ASDF"}; kwargs...) = load_file(f.filename; kwargs...)
+
+@doc (@doc fileio_loadstreaming) loadstreaming
 
 ################################################################################
 # Writing
