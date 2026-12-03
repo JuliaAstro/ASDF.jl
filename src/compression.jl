@@ -76,7 +76,8 @@ end
 """
     compress(input::AbstractVector{UInt8}, compression::Compression; typesize::Int)
 
-Encodes the bytes of a block. `typesize` is the size in bytes of one element, which `C_Blosc` shuffles by.
+Encodes the bytes of a block. `typesize` is the size in bytes of one element,
+which `C_Blosc` shuffles by.
 """
 function compress(input::AbstractVector{UInt8}, compression::Compression; typesize::Int)
     if compression == C_None

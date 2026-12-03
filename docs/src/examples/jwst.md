@@ -34,16 +34,17 @@ img_sci = let
 end
 
 telescope = af["meta"]["telescope"]
-instr     = af["meta"]["instrument"]["name"]
-filt      = af["meta"]["instrument"]["filter"]
+instr = af["meta"]["instrument"]["name"]
+filt = af["meta"]["instrument"]["filter"]
 
-fig, ax, hm = heatmap(img_sci;
+fig, ax, hm = heatmap(
+    img_sci;
     axis = (;
         xlabel = "X",
         ylabel = "Y",
         title = "$(telescope) $(instr) -- $(filt)",
     ),
-    colorrange = (1, 1e3),
+    colorrange = (1, 1.0e3),
     colorscale = log10,
     colormap = :cividis,
     nan_color = :coral,

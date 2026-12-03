@@ -1,7 +1,8 @@
 """
     NDArray
 
-A lazily-materialized N-dimensional array stored in an ASDF file, either as a binary block or inline within the ASDF file.
+A lazily-materialized N-dimensional array stored in an ASDF file,
+either as a binary block or inline within the ASDF file.
 
 `NDArray` is the in-memory representation of an `!core/ndarray-X.Y.Z` YAML node.
 It holds the array's shape, type, and layout metadata, but defers reading and
@@ -227,7 +228,13 @@ function Base.getindex(ndarray::NDArray)
         # An empty array reads nothing. `big` keeps huge values from overflowing past the check.
         if all(>(0), ndarray.shape)
             nbytes = big(ndarray.offset) + sum(big.(ndarray.shape .- 1) .* ndarray.strides; init = big(0)) + typesize
-            nbytes <= length(block) || throw(ArgumentError("ndarray `offset`, `shape`, and `strides` address $nbytes bytes of a $(length(block))-byte block"))
+            if nbytes > length(block)
+                throw(
+                    ArgumentError(
+                        "ndarray `offset`, `shape`, and `strides` address $nbytes bytes of a $(length(block))-byte block"
+                    )
+                )
+            end
         end
         # View the elements' bytes starting `offset` bytes into the block as values of type `T`: add a
         # leading dimension for the bytes of a `T`, impose `T`, then remove that dimension again.
@@ -265,7 +272,8 @@ function Base.getindex(ndarray::NDArray)
     computed_strides = sizeof(eltype(data)) .* Base.strides(data)
     expected_strides = Tuple(reverse(ndarray.strides))
     data_shape = size(data)
-    if sizeof(eltype(data)) == itemsize(ndarray.datatype) && !isempty(data) && any(data_shape[i] > 1 && computed_strides[i] != expected_strides[i] for i in eachindex(data_shape))
+    same_itemsize = sizeof(eltype(data)) == itemsize(ndarray.datatype) && !isempty(data)
+    if same_itemsize && any(data_shape[i] > 1 && computed_strides[i] != expected_strides[i] for i in eachindex(data_shape))
         error("`data` has different stride from `ndarray.strides`")
     end
 
@@ -428,7 +436,9 @@ struct ChunkedNDArray
 end
 
 function ChunkedNDArray(
-        shape::AbstractVector{<:Integer}, datatype::Union{Datatype, StructuredDatatype, AsciiDatatype, Ucs4Datatype, AbstractString, AbstractVector}, chunks::AbstractVector{NDArrayChunk}
+        shape::AbstractVector{<:Integer},
+        datatype::Union{Datatype, StructuredDatatype, AsciiDatatype, Ucs4Datatype, AbstractString, AbstractVector},
+        chunks::AbstractVector{NDArrayChunk}
     )
     if datatype isa AbstractString || datatype isa AbstractVector
         datatype = Datatype(datatype)
@@ -439,7 +449,8 @@ end
 """
     Base.getindex(chunked_ndarray::ChunkedNDArray)
 
-Allocates a dense array of shape `reverse(shape)` and fills it by calling `chunk.ndarray[]` for each chunk, placing the result at the correct offset.
+Allocates a dense array of shape `reverse(shape)` and fills it by calling
+`chunk.ndarray[]` for each chunk, placing the result at the correct offset.
 """
 function Base.getindex(chunked_ndarray::ChunkedNDArray)
     shape = chunked_ndarray.shape
@@ -468,7 +479,8 @@ Parameter     | Default   | Description                                         
 `inline`      | `false`   | Embed data in YAML instead of a binary block. Needs at least one dimension and boolean, integer, or float elements |
 
 !!! note
-    If the compressed output is larger than the raw input, the block is stored uncompressed regardless of the chosen compression.
+    If the compressed output is larger than the raw input, the block is stored
+    uncompressed regardless of the chosen compression.
 """
 struct NDArrayWrapper
     array::AbstractArray
@@ -491,7 +503,8 @@ function block_bytes(array::AbstractVector{T}) where {T <: NamedTuple}
     row = 0
     for (k, field) in enumerate(dt.fields)
         n = itemsize(field.datatype)
-        bytes[(row + 1):(row + n), :] = reshape(reinterpret(UInt8, fieldtype(T, k)[record[k] for record in array]), n, :)
+        raw_arr = reinterpret(UInt8, fieldtype(T, k)[record[k] for record in array])
+        bytes[(row + 1):(row + n), :] = reshape(raw_arr, n, :)
         row += n
     end
     return vec(bytes)

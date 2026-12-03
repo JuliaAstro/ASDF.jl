@@ -127,7 +127,7 @@ with `reinterpret` and `sizeof`. `N` is the number of characters (`dt.length`).
 Base.Type(dt::AsciiDatatype) = NTuple{dt.length, UInt8}
 
 """
-    Base.Type(dt::Ucs4Datatype)  -> NTuple{N, UInt32}
+    Base.Type(dt::Ucs4Datatype) -> NTuple{N, UInt32}
 
 Return the Julia `isbitstype` corresponding to an ASDF string datatype, suitable for use
 with `reinterpret` and `sizeof`. `N` is the number of characters (`dt.length`).
@@ -138,7 +138,7 @@ Base.Type(dt::Ucs4Datatype) = NTuple{dt.length, UInt32}
 # Structured records
 
 """
-    StructuredField(name::String, datatype::Union{Datatype,AsciiDatatype,Ucs4Datatype}, byteorder::Byteorder)
+    StructuredField(name::String, datatype::Union{Datatype, AsciiDatatype, Ucs4Datatype}, byteorder::Byteorder)
 
 A single named field within a [`StructuredDatatype`](@ref).
 Corresponds to one entry in the ASDF `datatype` list when it takes the dict form:
@@ -190,12 +190,14 @@ Field names and types are derived from `sd.fields` in order.
 # Example
 
 ```julia
-sd = StructuredDatatype([
-    StructuredField("x",     Datatype_float32,  Byteorder_little),
-    StructuredField("label", AsciiDatatype(4),  Byteorder_little),
-])
+sd = StructuredDatatype(
+    [
+        StructuredField("x",     Datatype_float32, Byteorder_little),
+        StructuredField("label", AsciiDatatype(4), Byteorder_little),
+    ]
+)
 
-Base.Type(sd) == @NamedTuple{x::Float32, label::NTuple{4,UInt8}}
+Base.Type(sd) == @NamedTuple{x::Float32, label::NTuple{4, UInt8}}
 ```
 """
 function Base.Type(sd::StructuredDatatype)
@@ -266,8 +268,7 @@ asdf_datatype_yaml(dt::Ucs4Datatype) = ["ucs4", dt.length]
 
 function asdf_datatype_yaml(dt::StructuredDatatype)
     return map(dt.fields) do f
-        # To-do: replace with OrderedDict after https://github.com/JuliaAstro/ASDF.jl/pull/26
-        Dict("name" => f.name, "datatype" => asdf_datatype_yaml(f.datatype), "byteorder" => string(f.byteorder))
+        OrderedDict("name" => f.name, "datatype" => asdf_datatype_yaml(f.datatype), "byteorder" => string(f.byteorder))
     end
 end
 

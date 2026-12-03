@@ -131,7 +131,9 @@ function yaml_constructors(lazy_block_headers::LazyBlockHeaders; extensions)
     # These core container tags carry no behavior of their own (we just want their mapping
     # contents), but the tag itself is provenance worth keeping, so wrap them in a `TaggedMapping`
     # that round-trips the tag on write.
-    tagged_map_constructor = (constructor, node) -> TaggedMapping(node.tag, YAML.construct_mapping(OrderedDict{Any, Any}, constructor, node))
+    tagged_map_constructor = (constructor, node) -> TaggedMapping(
+        node.tag, YAML.construct_mapping(OrderedDict{Any, Any}, constructor, node)
+    )
     asdf_constructors = copy(YAML.default_yaml_constructors)
     delete!(asdf_constructors, "tag:yaml.org,2002:map")  # Let dicttype= handle plain maps
     asdf_constructors["tag:stsci.edu:asdf/core/asdf-1.1.0"] = tagged_map_constructor
