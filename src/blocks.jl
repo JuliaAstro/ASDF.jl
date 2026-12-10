@@ -224,19 +224,13 @@ end
 # Writing
 
 """
-    write_block(
-        io::IO, input::AbstractVector{UInt8}, compression::Compression;
-        lz4_layout::Symbol, typesize::Int
-    )
+    write_block(io::IO, input::AbstractVector{UInt8}, compression::Compression; typesize::Int)
 
 Writes `input` to `io` as one binary block: the header that [`ASDF.read_block_header`](@ref) parses,
 followed by the data, compressed with [`ASDF.compress`](@ref).
 The block is stored uncompressed if compressing it would not make it smaller.
 """
-function write_block(
-        io::IO, input::AbstractVector{UInt8}, compression::Compression;
-        lz4_layout::Symbol, typesize::Int
-    )
+function write_block(io::IO, input::AbstractVector{UInt8}, compression::Compression; typesize::Int)
     pos = position(io)
 
     max_header_size = 6 + 48
@@ -253,7 +247,7 @@ function write_block(
     data_size = UInt64(length(input))
 
     # TODO: Write directly to file
-    data = compress(input, compression; lz4_layout, typesize)
+    data = compress(input, compression; typesize)
 
     # Don't compress unless it reduces the size
     if length(data) >= length(input)

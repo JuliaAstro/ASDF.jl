@@ -46,6 +46,11 @@ end
         compression = ASDF.C_Blosc2,
     )
     test_read_block(
+        # The 4 data bytes parse as a big-endian chunk length of 0x05060708
+        "LZ4DecodingError: unexpected end of input";
+        compression = ASDF.C_Lz4,
+    )
+    test_read_block(
         "Actual data size different from declared data size in header.";
         data_size = UInt64(9),
     )
@@ -55,7 +60,7 @@ end
     # A block is stored uncompressed unless compression makes it smaller.
     for (input, stored) in ((repeat(UInt8[1, 2, 3, 4], 100), ASDF.C_Zstd), (UInt8[5, 6, 7, 8], ASDF.C_None))
         io = IOBuffer(read = true, write = true)
-        ASDF.write_block(io, input, ASDF.C_Zstd; lz4_layout = :block, typesize = 1)
+        ASDF.write_block(io, input, ASDF.C_Zstd; typesize = 1)
         header = ASDF.read_block_header(io, Int64(0); validate_checksum = true)
         @test header.compression == ASDF.compression_keys[stored]
         @test ASDF.read_block(header) == input
