@@ -52,8 +52,9 @@ ASDF.to_tree(value::WriteMapping) = ASDF.TaggedMapping("tag:example.org/write/ma
     @test tagged.tag == "tag:example.org/write/mapping-1.0.0"
     @test tagged["child"]["value"] == 7
 
-    # Symbols are written as strings, both as keys and as values.
+    # Symbols and characters are written as strings, both as keys and as values.
     @test ASDF._convert_tree(OrderedDict(:unit => :s)) == OrderedDict("unit" => "s")
+    @test ASDF._convert_tree(OrderedDict('k' => ['c', ':'])) == OrderedDict("k" => ["c", ":"])
     # Keys that collide after normalization must not silently drop a value.
     @test_throws "occurs more than once" ASDF._convert_tree(OrderedDict{Any, Any}(:a => 1, "a" => 2))
 
@@ -66,7 +67,7 @@ ASDF.to_tree(value::WriteMapping) = ASDF.TaggedMapping("tag:example.org/write/ma
     @test_throws "cyclic ASDF write conversion" ASDF._convert_tree(WriteLoop())
     @test_throws "nested more than 1000 levels deep" ASDF._convert_tree(WriteSame(1))
     @test_throws "not supported by the ASDF writer" ASDF._convert_tree(UnsupportedWriteValue())
-    @test_throws "keys must be booleans, integers, strings, or symbols" ASDF._convert_tree(OrderedDict(WriteValue(1) => 2))
+    @test_throws "keys must be booleans, integers, strings, symbols, or characters" ASDF._convert_tree(OrderedDict(WriteValue(1) => 2))
     @test_throws "wrap Matrix" ASDF._convert_tree([WriteValue(1) WriteValue(2)])
 end
 
