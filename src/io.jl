@@ -80,7 +80,7 @@ myfile.asdf
    ├─ name::String | ASDF.jl
    ├─ author::String | Erik Schnetter <schnetter@gmail.com>
    ├─ homepage::String | https://github.com/JuliaAstro/ASDF.jl
-   └─ version::String | 2.1.2
+   └─ version::String | 2.2.0
 ```
 """
 function fileio_load(f::File{format"ASDF"}; kwargs...)

@@ -34,7 +34,7 @@ end
 
 _convert_tree_children(value::Union{Nothing, Integer, AbstractString, Date, DateTime}, active) = value
 _convert_tree_children(value::AbstractFloat, active) = YAMLScalar(yaml_float_string(value))
-_convert_tree_children(value::Symbol, active) = String(value)
+_convert_tree_children(value::Union{Symbol, AbstractChar}, active) = string(value)
 _convert_tree_children(value::Complex, active) = TaggedScalar(complex_tag, complex_string(value))
 _convert_tree_children(value::NDArray, active) = value
 _convert_tree_children(value::NamedTuple, active) = OrderedDict{Any, Any}(
@@ -75,12 +75,12 @@ end
 function _convert_tree_children(value::AbstractDict, active)
     converted = OrderedDict{Any, Any}()
     for (key, item) in value
-        key isa Symbol && (key = String(key))
+        key isa Union{Symbol, AbstractChar} && (key = string(key))
         if !(key isa Union{Integer, AbstractString})
             throw(
                 ArgumentError(
                     "ASDF mapping key $(repr(key)) has unsupported type $(typeof(key)); " *
-                        "keys must be booleans, integers, strings, or symbols"
+                        "keys must be booleans, integers, strings, symbols, or characters"
                 )
             )
         end
