@@ -477,7 +477,6 @@ Parameter     | Default   | Description                                         
 | :---------- | :-------- | :----------------------------------------------------------------------------------------------------------------- |
 `compression` | `C_Bzip2` | Applied compression scheme                                                                                         |
 `inline`      | `false`   | Embed data in YAML instead of a binary block. Needs at least one dimension and boolean, integer, or float elements |
-`lz4_layout`  | `:block`  | `:block` for Python-compatible chunked LZ4, `:frame` for LZ4 frame format                                          |
 
 !!! note
     If the compressed output is larger than the raw input, the block is stored
@@ -487,13 +486,9 @@ struct NDArrayWrapper
     array::AbstractArray
     compression::Compression
     inline::Bool
-    lz4_layout::Symbol
 end
-function NDArrayWrapper(
-        array::AbstractArray; compression::Compression = C_Bzip2,
-        inline::Bool = false, lz4_layout::Symbol = :block
-    )
-    return NDArrayWrapper(array, compression, inline, lz4_layout)
+function NDArrayWrapper(array::AbstractArray; compression::Compression = C_Bzip2, inline::Bool = false)
+    return NDArrayWrapper(array, compression, inline)
 end
 Base.getindex(val::NDArrayWrapper) = val.array
 

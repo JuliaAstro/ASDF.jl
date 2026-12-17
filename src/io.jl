@@ -216,7 +216,7 @@ function write_file(filename::AbstractString, document::AbstractDict)
             for array in blocks.arrays
                 push!(blocks.positions, position(io))
                 typesize = itemsize(infer_asdf_datatype(eltype(array.array)))
-                write_block(io, block_bytes(array), array.compression; array.lz4_layout, typesize)
+                write_block(io, block_bytes(array), array.compression; typesize)
             end
             # Global `blocks` should have valid state: number of arrays matches number of `positions`.
             # If not, check that `write_file()` and `YAML._print()` match.
